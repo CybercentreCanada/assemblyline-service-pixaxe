@@ -90,13 +90,14 @@ class ImageInfo(object):
         # Optimize chunk size if this is being run through AL
         if request is not None:
             maximizer = self.pixel_count / 20000
-            if maximizer == 0:
-                maximizer = 1
             self.chunk = 128 * maximizer
         else:
             self.chunk = 256
 
         self.chunk = int(self.chunk)
+        # Below 157 values the chunk rounds down to 0 and the LSB loops never advance
+        if self.chunk == 0:
+            self.chunk = 128
         # total chunk bits/8
         self.chunk_bytes = (self.chunk * self.pixel_size * self.channels_to_process) / 8
 
