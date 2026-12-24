@@ -121,8 +121,9 @@ def find_additional_content(data):
     PAT_FILEMARKERS = {
         # Header, Trailer, additional methods
         "bmp": (b"\x42\x4D", None, bmp_dump),
-        "gif": (b"\x47\x49\x46\x38.\x61.{19,}\x2C.{9,}", b"\x00\x3B", None),
-        "jpeg": (b"\xFF\xD8.{16,}\xFF\xDB.{3,}\xFF\xDA.{13,}", b"\xFF\xD9", None),
+        # Atomic groups keep the match linear when the trailer is missing; nested greedy wildcards backtrack cubically
+        "gif": (b"\x47\x49\x46\x38.\x61(?>.{19,}?\x2C).{9}", b"\x00\x3B", None),
+        "jpeg": (b"\xFF\xD8(?>.{16,}?\xFF\xDB)(?>.{3,}?\xFF\xDA).{13}", b"\xFF\xD9", None),
         "jpeg2000": (b"\x00\x00\x00\x0C\x6A\x50\x20\x20\x0D\x0A", None, jpg2_dump),
         "png": (b"\x89\x50\x4E\x47", b"\x49\x45\x4E\x44.{4}", None),
     }
@@ -142,7 +143,8 @@ def find_additional_content(data):
             leftovers = data.replace(img_data, b"")
 
             # Remove trailing NULL bytes
-            leftovers = re.sub(b"[\x00]*$", b"", leftovers)
+            # The lookbehind stops a long run of NULLs before other data from being rescanned at every offset
+            leftovers = re.sub(b"(?<!\x00)\x00*$", b"", leftovers)
 
             if len(leftovers) > 15:
                 # Recursively inspect the leftovers for more embedded content
